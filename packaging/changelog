@@ -1,0 +1,5 @@
+linuxoptimizer (1.0.0) unstable; urgency=medium
+
+  * Versión inicial: scripts de mantenimiento, panel web, widget y timers.
+
+ -- LinuxOptimizer <maintainer@example.invalid>  Wed, 23 Dec 2026 12:00:00 +0100

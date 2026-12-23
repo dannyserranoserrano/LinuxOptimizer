@@ -1,0 +1,8 @@
+[Unit]
+Description=LinuxOptimizer - salud de almacenamiento (diaria)
+
+[Service]
+EnvironmentFile=-%h/LinuxOptimizer/.env
+Type=oneshot
+ExecStart=%h/LinuxOptimizer/scripts/mac-storage-health.sh
+WorkingDirectory=%h/LinuxOptimizer

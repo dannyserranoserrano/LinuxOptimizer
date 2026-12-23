@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinuxOptimizer</title>
+<style>
+  :root { --bg:#0b1220; --card:#0f172a; --line:#1e293b; --tx:#e5e7eb; --mut:#94a3b8; --ac:#2dd4bf; --bad:#ef4444; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header.top { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+    justify-content:space-between; padding:14px 24px; background:rgba(11,18,32,.94);
+    border-bottom:1px solid var(--line); backdrop-filter:blur(8px); }
+  header.top h1 { font-size:19px; margin:0; } header.top h1 span { color:var(--mut); font-weight:400; font-size:14px; }
+  .pills { display:flex; flex-wrap:wrap; gap:8px; }
+  .pill { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13px; color:var(--mut); }
+  .pill b { color:var(--ac); font-weight:600; }
+  main { max-width:1200px; margin:0 auto; padding:24px; }
+  .group { margin-bottom:26px; }
+  .group h2 { font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--mut); margin:0 0 10px; }
+  .btns { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+  button.cmd { display:flex; gap:12px; align-items:flex-start; text-align:left; background:var(--card);
+    border:1px solid var(--line); border-radius:14px; padding:14px; color:inherit; cursor:pointer;
+    transition:border-color .15s, transform .15s; font:inherit; }
+  button.cmd:hover { border-color:var(--ac); transform:translateY(-1px); }
+  button.cmd.action { border-color:#7f1d1d; }
+  button.cmd.action:hover { border-color:var(--bad); }
+  button.cmd:disabled { opacity:.45; cursor:wait; transform:none; }
+  button.cmd .ic { font-size:22px; line-height:1; }
+  button.cmd b { display:block; font-size:14px; }
+  button.cmd small { display:block; margin-top:3px; color:var(--mut); font-size:12px; line-height:1.35; }
+  #console { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  #console .bar { display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:10px 14px; background:#111c33; border-bottom:1px solid var(--line); font-size:13px; }
+  #console .bar b { font-weight:600; }
+  .badge { font-size:12px; border-radius:999px; padding:3px 10px; background:#1e293b; color:var(--mut); }
+  .badge.ok { background:#052e2b; color:#5eead4; }
+  .badge.fail { background:#3f1212; color:#fca5a5; }
+  #out { margin:0; padding:14px; max-height:440px; overflow:auto; font-size:12.5px; line-height:1.45;
+    white-space:pre-wrap; word-break:break-word; color:#cbd5e1; }
+  a.link { color:var(--ac); text-decoration:none; font-size:13px; }
+  @media (max-width:640px) { main { padding:16px; } header.top { padding:12px 16px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>🧰 LinuxOptimizer <span id="host"></span></h1>
+  <div class="pills">
+    <span class="pill">💾 <b id="disk">–</b></span>
+    <span class="pill">🧠 <b id="mem">–</b></span>
+    <span class="pill">💧 <b id="swap">–</b></span>
+    <a class="pill" href="/dashboard.html" target="_blank" style="text-decoration:none">📊 panel</a>
+    <span class="pill" id="clock">–</span>
+  </div>
+</header>
+<main>
+  <div id="groups"></div>
+  <section id="console">
+    <div class="bar"><b id="title">Salida</b><span class="badge" id="meta">–</span></div>
+    <pre id="out">Pulsa un botón para ejecutar una herramienta.</pre>
+  </section>
+</main>
+<script>
+const out = document.getElementById('out');
+const title = document.getElementById('title');
+const meta = document.getElementById('meta');
+let busy = false;
+
+async function loadCommands() {
+  const r = await fetch('/api/commands');
+  const d = await r.json();
+  const groups = {};
+  for (const c of d.commands) (groups[c.group] ??= []).push(c);
+  const wrap = document.getElementById('groups');
+  for (const [g, items] of Object.entries(groups)) {
+    const sec = document.createElement('section');
+    sec.className = 'group';
+    const h = document.createElement('h2');
+    h.textContent = g;
+    sec.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'btns';
+    for (const c of items) {
+      const b = document.createElement('button');
+      b.className = 'cmd' + (c.risk === 'action' ? ' action' : '');
+      b.innerHTML = `<span class="ic">${c.icon}</span><span><b></b><small></small></span>`;
+      b.querySelector('b').textContent = c.label;
+      b.querySelector('small').textContent = c.desc;
+      b.onclick = () => run(c);
+      grid.appendChild(b);
+    }
+    sec.appendChild(grid);
+    wrap.appendChild(sec);
+  }
+}
+
+async function run(c) {
+  if (busy) return;
+  if (c.risk === 'action' && !confirm(`¿Ejecutar "${c.label}"?\n\n${c.desc}`)) return;
+  busy = true;
+  document.querySelectorAll('button.cmd').forEach(b => b.disabled = true);
+  title.textContent = c.label;
+  meta.textContent = 'ejecutando…';
+  meta.className = 'badge';
+  out.textContent = '';
+  try {
+    const r = await fetch('/api/run/' + encodeURIComponent(c.id), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: true })
+    });
+    const d = await r.json();
+    out.textContent = d.output || d.error || '(sin salida)';
+    if (d.error) { meta.textContent = d.error; meta.className = 'badge fail'; }
+    else {
+      meta.textContent = (d.code === 0 ? 'OK' : 'código ' + d.code) + ' · ' + d.seconds + ' s';
+      meta.className = 'badge ' + (d.code === 0 ? 'ok' : 'fail');
+    }
+    out.scrollTop = 0;
+    refresh();
+  } catch (e) {
+    out.textContent = 'Error: ' + e;
+    meta.textContent = 'fallo';
+    meta.className = 'badge fail';
+  } finally {
+    busy = false;
+    document.querySelectorAll('button.cmd').forEach(b => b.disabled = false);
+  }
+}
+
+async function refresh() {
+  try {
+    const d = await (await fetch('/api/state')).json();
+    document.getElementById('host').textContent = d.host ? '· ' + d.host : '';
+    document.getElementById('disk').textContent = d.disk ? d.disk.pct + '% · ' + d.disk.free : '–';
+    document.getElementById('mem').textContent = d.mem ? d.mem.avail + 'G libres' : '–';
+    document.getElementById('swap').textContent =
+      d.swap && d.swap.total ? Math.round(100 * d.swap.used / d.swap.total) + '% usado' : '–';
+    document.getElementById('clock').textContent = d.time || '–';
+  } catch (e) { /* el servidor puede estar reiniciando */ }
+}
+
+loadCommands();
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>

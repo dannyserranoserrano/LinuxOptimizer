@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LinuxOptimizer
+Comment=Panel gráfico de mantenimiento del servidor
+Exec=linuxoptimizer open
+Icon=linuxoptimizer
+Terminal=false
+Categories=System;Monitor;

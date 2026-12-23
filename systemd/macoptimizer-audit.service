@@ -1,0 +1,8 @@
+[Unit]
+Description=LinuxOptimizer - auditoría completa (semanal)
+
+[Service]
+EnvironmentFile=-%h/LinuxOptimizer/.env
+Type=oneshot
+ExecStart=%h/LinuxOptimizer/scripts/mac-optimizer-agent.sh audit
+WorkingDirectory=%h/LinuxOptimizer

@@ -1,0 +1,81 @@
+.TH LINUXOPTIMIZER 1 "2026-12-23" "LinuxOptimizer 1.0.0" "Manual de usuario"
+.SH NOMBRE
+linuxoptimizer \- panel y herramientas de mantenimiento para Linux
+.SH SINOPSIS
+.B linuxoptimizer
+[\fIcomando\fR] [\fIargumentos\fR]
+.SH DESCRIPCIÓN
+LinuxOptimizer reúne herramientas de mantenimiento del sistema (discos,
+memoria, red, limpieza, duplicados, integridad), un panel web con un botón por
+herramienta, un widget para PhoneBox y tareas programadas con systemd.
+.PP
+Sin argumentos muestra la ayuda del agente.
+.SH COMANDOS
+.TP
+.B setup
+Crea el árbol de datos del usuario en
+.I ~/LinuxOptimizer
+y activa el panel web y los timers. No se ejecuta con sudo.
+.TP
+.B open
+Arranca el servicio web y abre el panel en el navegador.
+.TP
+.B web
+Ejecuta el servidor web en primer plano (puerto 8767 por defecto).
+.TP
+.B status
+Resumen de sistema, discos, memoria, procesos y timers.
+.TP
+.B audit
+Auditoría de almacenamiento; escribe un reporte en
+.IR reports/ .
+.TP
+.B optimize [--dry-run]
+Limpia cachés regenerables de la lista blanca.
+.TP
+.BR network ", " wifi ", " thermal ", " performance ", " login-items ", " free-ram
+Informes de red, Wi-Fi, temperatura/CPU, rendimiento, arranque y memoria.
+.TP
+.BR large " [mínimo], " suggest " [días] [MB], " tree " [ruta] [profundidad], " dups " [ruta] [minKB]"
+Análisis de disco: ficheros grandes, sugerencias, árbol de uso y duplicados.
+.TP
+.BR dups-quarantine " [ruta] [minKB]"
+Mueve los duplicados a
+.IR backups/ ,
+conservando una copia de cada grupo.
+.TP
+.BR temp " [--apply] [días]"
+Detecta temporales; con
+.B --apply
+los mueve a cuarentena.
+.TP
+.BR disks " [status|mount|unmount|eject <dispositivo>]"
+Estado y acciones sobre discos.
+.TP
+.BR uninstall " <paquete> [--apply]"
+Simula (o aplica con sudo) la desinstalación de un paquete.
+.TP
+.BR logs " [list|follow|fichero]"
+Visor de logs de LinuxOptimizer.
+.TP
+.BR export-history ", " export-report ", " prune ", " dashboard ", " widget ", " ext ", " language ", " integrity ", " unused-apps ", " space-release"
+Resto de herramientas; véase
+.BR "linuxoptimizer help" .
+.SH FICHEROS
+.TP
+.I ~/LinuxOptimizer/
+Datos del usuario: scripts, configuración, reportes, logs, copias y archivo.
+.TP
+.I ~/.config/systemd/user/macoptimizer-*.timer
+Tareas programadas activadas por
+.BR "linuxoptimizer setup" .
+.TP
+.I /usr/lib/linuxoptimizer/
+Programas instalados por el paquete.
+.SH SEGURIDAD
+Las acciones que modifican el sistema piden confirmación; las limpiezas mueven
+ficheros a
+.I backups/
+en lugar de borrarlos.
+.SH AUTOR
+LinuxOptimizer contributors

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Lanzador de LinuxOptimizer instalado por paquete.
+#   linuxoptimizer setup   crea los datos de usuario y activa panel + timers
+#   linuxoptimizer open    abre el panel web en el navegador
+#   linuxoptimizer web     ejecuta el servidor web en primer plano
+#   linuxoptimizer <cmd>   cualquier comando del agente (status, audit, ...)
+set -uo pipefail
+ROOT="${MACOPT_ROOT:-$HOME/LinuxOptimizer}"
+LIB=/usr/lib/linuxoptimizer
+if [ -f "$ROOT/.env" ]; then set -a; . "$ROOT/.env"; set +a; fi
+export MACOPT_ROOT="${MACOPT_ROOT:-$ROOT}"
+
+case "${1:-help}" in
+  setup)
+    if [ "$(id -u)" -eq 0 ]; then
+      echo "Ejecútalo como tu usuario normal, no con sudo." >&2
+      exit 1
+    fi
+    shift || true
+    mkdir -p "$ROOT"/{config,docs,reports,logs,backups,archive}
+    systemctl --user daemon-reload
+    systemctl --user enable --now macoptimizer-web.service \
+      macoptimizer-health.timer macoptimizer-audit.timer \
+      macoptimizer-monthly.timer macoptimizer-widget.timer
+    systemctl --user list-timers 'macoptimizer-*' --no-pager
+    echo "LinuxOptimizer listo. Panel: http://127.0.0.1:8767"
+    ;;
+  open)
+    systemctl --user start macoptimizer-web.service 2>/dev/null || true
+    sleep 1
+    if command -v google-chrome >/dev/null 2>&1; then
+      exec google-chrome --app=http://127.0.0.1:8767
+    elif command -v chromium >/dev/null 2>&1; then
+      exec chromium --app=http://127.0.0.1:8767
+    else
+      exec xdg-open http://127.0.0.1:8767
+    fi
+    ;;
+  web)
+    shift || true
+    exec /usr/bin/python3 "$LIB/web/server.py" "$@"
+    ;;
+  *)
+    exec "$LIB/scripts/mac-optimizer-agent.sh" "$@"
+    ;;
+esac

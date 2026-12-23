@@ -1,0 +1,104 @@
+<style>
+  body { margin:0; padding:1.6vh; font-family:system-ui,-apple-system,sans-serif; color:#e5e7eb; background:transparent; }
+  .wrap { display:grid; grid-template-columns:1.55fr 1fr; gap:1.6vh; }
+  .card { background:#0f172a; border:1px solid #1e293b; border-radius:2vh; padding:2vh 2.4vh; overflow:hidden; }
+  .t { font-size:2.2vh; letter-spacing:.14em; text-transform:uppercase; color:#94a3b8; margin-bottom:1vh; }
+  .disk { margin-bottom:1.9vh; }
+  .disk .top { display:flex; justify-content:space-between; gap:1vh; font-size:2.5vh; margin-bottom:.4vh; }
+  .disk .name { color:#cbd5e1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .disk .val { color:#94a3b8; font-size:2.1vh; white-space:nowrap; }
+  .bar { height:2.2vh; background:#1e293b; border-radius:1vh; overflow:hidden; }
+  .bar i { display:block; height:100%; background:#2dd4bf; border-radius:1vh; transition:width .4s; }
+  .bar i.warn { background:#f59e0b; }
+  .bar i.bad { background:#ef4444; }
+  .mem .row { display:flex; justify-content:space-between; font-size:2.7vh; margin:1.8vh 0 .6vh; }
+  .mem .row b { color:#a78bfa; }
+  .mem .sub { color:#64748b; font-size:2vh; }
+  .bar.mem i { background:#a78bfa; }
+  .bar.swap i { background:#f472b6; }
+  .last { margin-top:2vh; padding-top:1.4vh; border-top:1px solid #1e293b; font-size:1.9vh; color:#94a3b8; }
+  .last b { font-weight:600; }
+  .actions { margin-top:2.6vh; width:100%; background:#1e293b; color:#e5e7eb; border:1px solid #334155;
+    border-radius:1.4vh; padding:1.8vh; font-size:2.1vh; font-family:inherit; }
+  .actions:active { background:#334155; }
+</style>
+<div class="wrap">
+  <div class="card">
+    <div class="t">Discos · espacio disponible</div>
+    <div id="disks"><div class="sub" style="color:#64748b;font-size:1.8vh">esperando datos…</div></div>
+  </div>
+  <div class="card mem">
+    <div class="t">Memoria</div>
+    <div class="row"><span>RAM</span><b id="ramPct">–</b></div>
+    <div class="bar mem"><i id="ramBar" style="width:0"></i></div>
+    <div class="sub" id="ramSub">–</div>
+    <div class="row"><span>Swap</span><b id="swapPct">–</b></div>
+    <div class="bar swap"><i id="swapBar" style="width:0"></i></div>
+    <div class="sub" id="swapSub">–</div>
+    <div class="last" id="last">Última acción: –</div>
+    <button class="actions" id="actions">Acciones ▸</button>
+  </div>
+</div>
+<script>
+(function () {
+  const item = (v) => (v && typeof v === 'object' && 'data' in v) ? v.data : (v || {});
+  const gb = (b) => (b / 1e9).toFixed(1) + ' G';
+  function disks(d) {
+    const box = document.getElementById('disks');
+    if (!d.items) return;
+    box.innerHTML = '';
+    for (const x of d.items) {
+      const pct = Math.max(0, Math.min(100, x.pct || 0));
+      const cls = pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
+      const row = document.createElement('div');
+      row.className = 'disk';
+      row.innerHTML = `<div class="top"><span class="name"></span><span class="val"></span></div>
+                       <div class="bar"><i class="${cls}" style="width:${pct}%"></i></div>`;
+      row.querySelector('.name').textContent = x.name;
+      row.querySelector('.val').textContent = pct + '% · ' + x.free + ' libres';
+      box.appendChild(row);
+    }
+  }
+  function ram(r) {
+    if (!r.total) return;
+    const pct = Math.round(100 * r.used / r.total);
+    const sp = r.swapTotal ? Math.round(100 * r.swapUsed / r.swapTotal) : 0;
+    document.getElementById('ramPct').textContent = pct + '%';
+    document.getElementById('ramBar').style.width = pct + '%';
+    document.getElementById('ramSub').textContent = gb(r.avail) + ' disponible · ' + gb(r.used) + ' usada de ' + gb(r.total);
+    document.getElementById('swapPct').textContent = sp + '%';
+    document.getElementById('swapBar').style.width = sp + '%';
+    document.getElementById('swapSub').textContent = gb(r.swapUsed) + ' usada de ' + gb(r.swapTotal);
+  }
+  const ACTION_NAMES = { cache: 'Limpiar caché', space: 'Liberar espacio', ram: 'Liberar RAM' };
+  function lastAct(l) {
+    if (!l || !l.action) return;
+    const el = document.getElementById('last');
+    const run = l.result === 'EN CURSO';
+    const ok = (l.result || '').startsWith('OK');
+    el.textContent = 'Última acción: ';
+    const b = document.createElement('b');
+    b.style.color = run ? '#f59e0b' : ok ? '#2dd4bf' : '#ef4444';
+    b.textContent = (ACTION_NAMES[l.action] || l.action) + ' · ' + l.result +
+      (l.duration ? ' · ' + l.duration : '') + ' · ' + (l.time || '').slice(11, 16);
+    el.appendChild(b);
+  }
+  function apply(map) {
+    if (!map || typeof map !== 'object') return;
+    disks(item(map['macopt-disks']));
+    ram(item(map['macopt-ram']));
+    lastAct(item(map['macopt-last']));
+    const m = item(map['macopt-mem']);
+    if (m.value && !item(map['macopt-ram']).total) {
+      document.getElementById('ramPct').textContent = m.value;
+      document.getElementById('ramSub').textContent = m.sub || '';
+    }
+  }
+  if (typeof phonebox !== 'undefined' && phonebox.on) phonebox.on('push', apply);
+  try {
+    fetch('/api/push').then(r => r.ok ? r.json() : null).then(d => d && apply(d.items || {})).catch(() => {});
+  } catch (e) {}
+  const b = document.getElementById('actions');
+  b.onclick = () => { try { phonebox.goto('deck'); } catch (e) { b.textContent = 'Abre la página de atajos'; } };
+})();
+</script>

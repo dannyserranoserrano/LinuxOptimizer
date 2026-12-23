@@ -1,0 +1,10 @@
+[Unit]
+Description=LinuxOptimizer - limpieza mensual (día 1, 10:00)
+
+[Timer]
+OnCalendar=*-*-01 10:00:00
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

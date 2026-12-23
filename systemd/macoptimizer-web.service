@@ -1,0 +1,13 @@
+[Unit]
+Description=LinuxOptimizer - panel web con botones
+
+[Service]
+EnvironmentFile=-%h/LinuxOptimizer/.env
+ExecStart=/usr/bin/python3 %h/LinuxOptimizer/web/server.py
+Environment=MACOPT_WEB_HOST=0.0.0.0 MACOPT_WEB_PORT=8767
+WorkingDirectory=%h/LinuxOptimizer
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

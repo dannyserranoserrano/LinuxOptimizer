@@ -1,0 +1,8 @@
+[Unit]
+Description=LinuxOptimizer - limpieza mensual
+
+[Service]
+EnvironmentFile=-%h/LinuxOptimizer/.env
+Type=oneshot
+ExecStart=%h/LinuxOptimizer/scripts/mac-clean-all.sh
+WorkingDirectory=%h/LinuxOptimizer

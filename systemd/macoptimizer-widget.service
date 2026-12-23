@@ -1,0 +1,8 @@
+[Unit]
+Description=LinuxOptimizer - publicar datos en el panel PhoneBox
+
+[Service]
+EnvironmentFile=-%h/LinuxOptimizer/.env
+Type=oneshot
+ExecStart=%h/LinuxOptimizer/scripts/macopt-widget-push.sh
+WorkingDirectory=%h/LinuxOptimizer
