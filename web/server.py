@@ -163,6 +163,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _auth_ok(self):
+        # En localhost no hace falta token: quien entra ya es el propio usuario.
+        if self.client_address[0] in ("127.0.0.1", "::1"):
+            return True
         if not TOKEN:
             return True
         given = self.headers.get("X-MacOpt-Token") or \

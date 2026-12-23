@@ -68,12 +68,12 @@ let busy = false;
 
 // Token opcional (MACOPT_WEB_TOKEN): se pasa una vez con ?token=... y se guarda en la sesión.
 const TOKEN_KEY = 'linuxopt-token';
-let token = sessionStorage.getItem(TOKEN_KEY) || '';
+let token = localStorage.getItem(TOKEN_KEY) || '';
 try {
   const u = new URL(location.href);
   if (u.searchParams.get('token')) {
     token = u.searchParams.get('token');
-    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(TOKEN_KEY, token);
     u.searchParams.delete('token');
     history.replaceState(null, '', u.pathname + u.search + u.hash);
   }
