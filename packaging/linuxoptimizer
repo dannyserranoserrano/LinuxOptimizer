@@ -18,6 +18,7 @@ case "${1:-help}" in
     fi
     shift || true
     mkdir -p "$ROOT"/{config,docs,reports,logs,backups,archive}
+    [ -f "$ROOT/.env" ] || cp "$LIB/.env.example" "$ROOT/.env" 2>/dev/null || true
     systemctl --user daemon-reload
     systemctl --user enable --now macoptimizer-web.service \
       macoptimizer-health.timer macoptimizer-audit.timer \

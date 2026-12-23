@@ -26,6 +26,7 @@ mkdir -p "$ROOT/DEBIAN" \
 cp "$SRC"/linux/*.sh "$ROOT/usr/lib/$PKG/scripts/"
 cp "$SRC"/web/server.py "$SRC"/web/index.html "$ROOT/usr/lib/$PKG/web/"
 cp "$SRC"/config/macopt_widget.html "$SRC"/config/linuxoptimizer.svg "$ROOT/usr/lib/$PKG/config/"
+cp "$SRC"/.env.example "$ROOT/usr/lib/$PKG/.env.example"
 cp "$SRC"/*.md "$ROOT/usr/lib/$PKG/docs/"
 cp "$SRC"/packaging/linuxoptimizer "$ROOT/usr/bin/linuxoptimizer"
 chmod 755 "$ROOT/usr/bin/linuxoptimizer" "$ROOT/usr/lib/$PKG/scripts"/*.sh
