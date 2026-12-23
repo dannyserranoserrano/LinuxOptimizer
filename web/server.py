@@ -10,6 +10,7 @@ Variables de entorno:
   MACOPT_WEB_TOKEN  si se define, exige la cabecera X-MacOpt-Token
   MACOPT_ROOT       raíz de LinuxOptimizer (~/LinuxOptimizer por defecto)
 """
+import hmac
 import json
 import os
 import subprocess
@@ -17,6 +18,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+MAX_BODY = 1_000_000  # 1 MB: el panel solo manda {"confirm":true}
 
 ROOT = Path(os.environ.get("MACOPT_ROOT", Path.home() / "LinuxOptimizer"))
 SCRIPTS = ROOT / "scripts"
@@ -152,20 +156,35 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(data)
 
     def _auth_ok(self):
         if not TOKEN:
             return True
-        return self.headers.get("X-MacOpt-Token") == TOKEN
+        given = self.headers.get("X-MacOpt-Token") or \
+            (parse_qs(urlparse(self.path).query).get("token") or [""])[0]
+        return hmac.compare_digest(given, TOKEN)
+
+    def _same_origin(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host")
+        if not origin or not host:
+            return True
+        return urlparse(origin).netloc == host
 
     def do_GET(self):
         path = self.path.split("?")[0]
-        if not self._auth_ok():
-            return self._send(401, json.dumps({"error": "token requerido"}))
+        # La página en sí no lleva secretos; los datos y las acciones sí piden token.
         if path in ("/", "/index.html"):
             return self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/favicon.ico":
+            return self._send(204, b"")
+        if not self._auth_ok():
+            return self._send(401, json.dumps({"error": "token requerido"}))
         if path == "/api/commands":
             return self._send(200, json.dumps({"commands": PUBLIC}))
         if path == "/api/state":
@@ -175,8 +194,6 @@ class Handler(BaseHTTPRequestHandler):
             if f.exists():
                 return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
             return self._send(404, json.dumps({"error": "genera antes el panel con el botón «Regenerar panel HTML»"}))
-        if path == "/favicon.ico":
-            return self._send(204, b"")
         return self._send(404, json.dumps({"error": "no encontrado"}))
 
     def do_POST(self):
@@ -188,7 +205,15 @@ class Handler(BaseHTTPRequestHandler):
         c = BY_ID.get(path[len("/api/run/"):])
         if not c:
             return self._send(404, json.dumps({"error": "comando desconocido"}))
+        # Anti-CSRF: solo JSON del mismo origen (un formulario web no puede poner este Content-Type)
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            return self._send(415, json.dumps({"error": "Content-Type debe ser application/json"}))
+        if not self._same_origin():
+            return self._send(403, json.dumps({"error": "origen no permitido"}))
         length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            return self._send(413, json.dumps({"error": "cuerpo demasiado grande"}))
         raw = self.rfile.read(length) if length else b"{}"
         try:
             payload = json.loads(raw or b"{}")

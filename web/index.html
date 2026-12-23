@@ -66,8 +66,31 @@ const title = document.getElementById('title');
 const meta = document.getElementById('meta');
 let busy = false;
 
+// Token opcional (MACOPT_WEB_TOKEN): se pasa una vez con ?token=... y se guarda en la sesión.
+const TOKEN_KEY = 'linuxopt-token';
+let token = sessionStorage.getItem(TOKEN_KEY) || '';
+try {
+  const u = new URL(location.href);
+  if (u.searchParams.get('token')) {
+    token = u.searchParams.get('token');
+    sessionStorage.setItem(TOKEN_KEY, token);
+    u.searchParams.delete('token');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }
+} catch (e) {}
+function api(path, opts = {}) {
+  opts.headers = Object.assign({ 'X-MacOpt-Token': token }, opts.headers || {});
+  return fetch(path, opts);
+}
+function needsToken() {
+  out.textContent = 'Este panel necesita un token. Abre una vez http://<servidor>:8767/?token=<tu token>';
+  meta.textContent = '401';
+  meta.className = 'badge fail';
+}
+
 async function loadCommands() {
-  const r = await fetch('/api/commands');
+  const r = await api('/api/commands');
+  if (r.status === 401) return needsToken();
   const d = await r.json();
   const groups = {};
   for (const c of d.commands) (groups[c.group] ??= []).push(c);
@@ -104,10 +127,11 @@ async function run(c) {
   meta.className = 'badge';
   out.textContent = '';
   try {
-    const r = await fetch('/api/run/' + encodeURIComponent(c.id), {
+    const r = await api('/api/run/' + encodeURIComponent(c.id), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: true })
     });
+    if (r.status === 401) { needsToken(); return; }
     const d = await r.json();
     out.textContent = d.output || d.error || '(sin salida)';
     if (d.error) { meta.textContent = d.error; meta.className = 'badge fail'; }
@@ -129,7 +153,9 @@ async function run(c) {
 
 async function refresh() {
   try {
-    const d = await (await fetch('/api/state')).json();
+    const r = await api('/api/state');
+    if (!r.ok) return;
+    const d = await r.json();
     document.getElementById('host').textContent = d.host ? '· ' + d.host : '';
     document.getElementById('disk').textContent = d.disk ? d.disk.pct + '% · ' + d.disk.free : '–';
     document.getElementById('mem').textContent = d.mem ? d.mem.avail + 'G libres' : '–';

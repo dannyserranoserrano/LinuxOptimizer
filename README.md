@@ -110,6 +110,10 @@ cat ~/LinuxOptimizer/reports/actions.csv
 - Las limpiezas usan **lista blanca** y `--dry-run` antes de actuar.
 - Lo que se mueve va a `backups/`; no se borra sin más.
 - Las acciones reales del panel piden **confirmación**.
+- El panel escucha en `127.0.0.1` por defecto. Para exponerlo en la red, define en
+  `.env` `MACOPT_WEB_HOST=0.0.0.0` **y** `MACOPT_WEB_TOKEN=<secreto>`; abre una vez
+  `http://<servidor>:8767/?token=<secreto>`. Abre el puerto en el firewall solo en
+  redes de confianza.
 - La regla `sudoers` opcional se limita a comandos concretos
   (`apt-get clean`, `journalctl --vacuum-time`, `smartctl`, `tee drop_caches`).
   Ver `config/sudoers-linuxoptimizer`.
